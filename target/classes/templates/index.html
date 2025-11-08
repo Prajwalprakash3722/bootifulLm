@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Function Calling - Human-in-the-Loop</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 700px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-confirm {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-confirm:hover {
+            background: #059669;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-reject {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-reject:hover {
+            background: #dc2626;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6b7280;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #4b5563;
+            transform: translateY(-2px);
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .alert-info {
+            background: #dbeafe;
+            border-left: 4px solid #3b82f6;
+            color: #1e40af;
+        }
+
+        .alert-warning {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+            color: #92400e;
+        }
+
+        .alert-success {
+            background: #d1fae5;
+            border-left: 4px solid #10b981;
+            color: #065f46;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            border-left: 4px solid #ef4444;
+            color: #991b1b;
+        }
+
+        .suggested-action {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 15px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            color: #333;
+            border: 2px solid #e0e0e0;
+        }
+
+        .result-box {
+            background: white;
+            padding: 20px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #333;
+            border: 2px solid #e0e0e0;
+        }
+
+        .examples {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 20px;
+            font-size: 13px;
+        }
+
+        .examples h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .examples ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .examples li {
+            padding: 5px 0;
+            color: #666;
+        }
+
+        .examples li:before {
+            content: "→ ";
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>AI Function Calling Service</h1>
+        <p class="subtitle">Human-in-the-Loop Confirmation System</p>
+
+        <!-- Initial State: Command Input Form -->
+        <div th:if="${state == 'initial'}">
+            <div class="card">
+                <form action="/command" method="post">
+                    <div class="form-group">
+                        <label for="prompt">Enter your command:</label>
+                        <input type="text"
+                               id="prompt"
+                               name="prompt"
+                               placeholder="e.g., Create a user named Alice with email alice@example.com"
+                               required
+                               autofocus>
+                    </div>
+                    <div class="button-group">
+                        <button type="submit" class="btn-primary">Submit Command</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="examples">
+                <h3>Example Commands:</h3>
+                <ul>
+                    <li>Find books by George Orwell (read operation - no confirmation)</li>
+                    <li>Create a user named Alice with email alice@example.com (requires confirmation)</li>
+                    <li>Search for books by Jane Austen (read operation - no confirmation)</li>
+                </ul>
+                <h3 style="margin-top: 15px;">Multi-Step Commands:</h3>
+                <ul>
+                    <li>
+                        <form action="/command/multi-step" method="post" style="display: inline;">
+                            <input type="hidden" name="prompt" value="Create a user called Bob with email bob@test.com and add a book named Design Thinking">
+                            <button type="submit" class="btn-primary" style="padding: 8px 16px; font-size: 13px;">
+                                Try Multi-Step: Create Bob + Add Book
+                            </button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Confirmation State: Show Suggested Action -->
+        <div th:if="${state == 'confirmation'}">
+            <div class="alert alert-warning">
+                <strong>AI Suggestion Requires Confirmation</strong>
+                <p style="margin-top: 8px;">The AI has suggested the following action. Please review and confirm or reject.</p>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-bottom: 10px; color: #333;">Original Command:</h3>
+                <div class="suggested-action" th:text="${originalPrompt}"></div>
+
+                <h3 style="margin: 20px 0 10px 0; color: #333;">Suggested Function Call:</h3>
+                <div class="suggested-action" th:text="${suggestedAction}"></div>
+
+                <form action="/execute" method="post" style="margin-top: 20px;">
+                    <input type="hidden" name="functionCallJson" th:value="${functionCallJson}">
+
+                    <div class="button-group">
+                        <button type="submit" name="action" value="confirm" class="btn-confirm">
+                            ✓ Confirm & Execute
+                        </button>
+                        <button type="submit" name="action" value="reject" class="btn-reject">
+                            ✗ Reject
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Batch Confirmation State: Multi-Step Operations -->
+        <div th:if="${state == 'batch_confirmation'}">
+            <div class="alert alert-warning">
+                <strong>Multi-Step Execution - Confirmation Required</strong>
+                <p style="margin-top: 8px;">The AI has suggested multiple operations. Please review and confirm or reject.</p>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-bottom: 15px; color: #333;">Pending Operations:</h3>
+                <div class="result-box" th:text="${pendingOperations}"></div>
+
+                <form action="/command/confirm-batch" method="post" style="margin-top: 20px;">
+                    <input type="hidden" name="flowId" th:value="${flowId}">
+
+                    <div class="button-group">
+                        <button type="submit" name="action" value="confirm" class="btn-confirm">
+                            ✓ Confirm All & Execute
+                        </button>
+                        <button type="submit" name="action" value="reject" class="btn-reject">
+                            ✗ Reject All
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Result State: Show Execution Result -->
+        <div th:if="${state == 'result'}">
+            <div th:if="${result != null and result.contains('Successfully')}" class="alert alert-success">
+                <strong>Success!</strong>
+            </div>
+
+            <div th:if="${result != null and result.contains('rejected')}" class="alert alert-error">
+                <strong>Action Rejected</strong>
+            </div>
+
+            <div th:if="${result != null and !result.contains('Successfully') and !result.contains('rejected')}" class="alert alert-info">
+                <strong>Response</strong>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-bottom: 15px; color: #333;">Result:</h3>
+                <div class="result-box" th:text="${result}"></div>
+
+                <form action="/" method="get" style="margin-top: 20px;">
+                    <div class="button-group">
+                        <button type="submit" class="btn-secondary">Submit Another Command</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
